@@ -39,7 +39,7 @@ fun AnimeListScreen(
 
     LaunchedEffect(true) {
         try {
-            val response = RetrofitInstance.api.getTopAnimes()
+            val response = RetrofitInstance.jikanApi.getTopAnimes()
             animeList = response.data.take(5)
             isLoading = false
         } catch (e: Exception) {

@@ -15,13 +15,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.example.gamevault.data.Comment
-import com.example.gamevault.data.NeonDBHelper
-import com.example.gamevault.data.SharedPreferencesHelper
+import com.example.gamevault.data.*
 import com.example.gamevault.ui.components.TopBarSection
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
@@ -40,6 +37,7 @@ fun ProfileScreen(
 
     var profileBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var userComments by remember { mutableStateOf<List<Comment>>(emptyList()) }
+    var animeInfoMap by remember { mutableStateOf<Map<Int, AnimeInfo>>(emptyMap()) }
 
     // ------------------------------
     // Cargar foto de perfil local
@@ -65,18 +63,19 @@ fun ProfileScreen(
     }
 
     // ------------------------------
-    // Función para cargar comentarios del usuario
+    // Cargar comentarios + info de anime
     // ------------------------------
     fun loadUserComments() {
         coroutineScope.launch {
-            userComments = neonHelper.loadUserComments()
+            val comments = neonHelper.loadUserComments()
+            userComments = comments
+            animeInfoMap = neonHelper.getAnimeInfoForComments(comments)
         }
     }
-
     LaunchedEffect(currentUserEmail) { loadUserComments() }
 
     // ------------------------------
-    // Estados para edición y eliminación
+    // Edición / eliminación
     // ------------------------------
     var editDialogVisible by remember { mutableStateOf(false) }
     var commentToEdit by remember { mutableStateOf<Comment?>(null) }
@@ -87,10 +86,6 @@ fun ProfileScreen(
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-
-        // ------------------------------
-        // TopBar con Logout
-        // ------------------------------
         TopBarSection(
             navController = navController,
             title = "Perfil",
@@ -99,9 +94,7 @@ fun ProfileScreen(
         )
 
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
@@ -109,94 +102,81 @@ fun ProfileScreen(
             item {
                 Card(modifier = Modifier.size(130.dp), shape = CircleShape) {
                     Image(
-                        bitmap = (profileBitmap ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
-                            .asImageBitmap(),
+                        bitmap = (profileBitmap ?: Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888)).asImageBitmap(),
                         contentDescription = "Foto de perfil",
                         modifier = Modifier.fillMaxSize()
                     )
                 }
 
                 Spacer(Modifier.height(12.dp))
-
                 Button(onClick = { pickImageLauncher.launch("image/*") }) {
                     Text("Cambiar foto de perfil")
                 }
-
                 Spacer(Modifier.height(20.dp))
                 Text("Usuario: $currentUsername", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text("Correo: $currentUserEmail", style = MaterialTheme.typography.titleMedium)
-
                 Spacer(Modifier.height(30.dp))
                 Text("Mis Comentarios", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(10.dp))
             }
 
-            // MENSAJE SI NO HAY COMENTARIOS
             if (userComments.isEmpty()) {
-                item {
-                    Text(
-                        "No has hecho ningún comentario.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 20.dp)
-                    )
-                }
+                item { Text("No has hecho ningún comentario.", Modifier.padding(top = 20.dp)) }
             }
 
-            // LISTA DE COMENTARIOS
             items(userComments, key = { it.id ?: 0 }) { comment ->
+                val animeInfo = animeInfoMap[comment.id ?: 0]
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Título: ${comment.title}", style = MaterialTheme.typography.labelSmall)
+                        Text("Título Comentario: ${comment.title}")
                         Spacer(Modifier.height(6.dp))
-                        Text(comment.content)
+                        Text("Comentario: ${comment.content}")
+                        Spacer(Modifier.height(6.dp))
+                        Text("DB Anime ID: ${animeInfo?.dbId}")
+                        Text("Jikan Title: ${animeInfo?.jikanTitle ?: "No encontrado"}")
                         Spacer(Modifier.height(12.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            OutlinedButton(onClick = { /* Navegar a anime si quieres */ }) {
+                            OutlinedButton(
+                                onClick = {
+                                    animeInfo?.dbId?.let { id ->
+                                        navController.navigate("detail/$id")
+                                    }
+                                }
+                            ) {
                                 Text("Ver anime")
                             }
-
                             OutlinedButton(onClick = {
                                 commentToEdit = comment
                                 editTitle = comment.title
                                 editContent = comment.content
                                 editDialogVisible = true
-                            }) {
-                                Text("Editar")
-                            }
-
+                            }) { Text("Editar") }
                             Button(
                                 onClick = {
                                     commentToDelete = comment
                                     deleteDialogVisible = true
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                            ) {
-                                Text("Eliminar")
-                            }
+                            ) { Text("Eliminar") }
                         }
                     }
                 }
             }
-
             item { Spacer(Modifier.height(80.dp)) }
         }
     }
 
     // ------------------------------
-    // Dialogo Editar Comentario
+    // Dialogos
     // ------------------------------
     if (editDialogVisible) {
         AlertDialog(
@@ -204,19 +184,9 @@ fun ProfileScreen(
             title = { Text("Editar comentario") },
             text = {
                 Column {
-                    OutlinedTextField(
-                        value = editTitle,
-                        onValueChange = { editTitle = it },
-                        label = { Text("Título") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Título") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = editContent,
-                        onValueChange = { editContent = it },
-                        label = { Text("Comentario") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    OutlinedTextField(value = editContent, onValueChange = { editContent = it }, label = { Text("Comentario") }, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -225,24 +195,19 @@ fun ProfileScreen(
                     coroutineScope.launch {
                         val success = neonHelper.updateComment(commentId, editTitle, editContent)
                         if (success) {
-                            // Actualiza la lista localmente sin recargar
                             userComments = userComments.map {
                                 if (it.id == commentId) it.copy(title = editTitle, content = editContent) else it
                             }
+                            animeInfoMap = neonHelper.getAnimeInfoForComments(userComments)
                         }
                     }
                     editDialogVisible = false
                 }) { Text("Guardar") }
             },
-            dismissButton = {
-                TextButton(onClick = { editDialogVisible = false }) { Text("Cancelar") }
-            }
+            dismissButton = { TextButton(onClick = { editDialogVisible = false }) { Text("Cancelar") } }
         )
     }
 
-    // ------------------------------
-    // Dialogo Eliminar Comentario
-    // ------------------------------
     if (deleteDialogVisible) {
         AlertDialog(
             onDismissRequest = { deleteDialogVisible = false },
@@ -255,6 +220,7 @@ fun ProfileScreen(
                         val success = neonHelper.deleteComment(commentId)
                         if (success) {
                             userComments = userComments.filter { it.id != commentId }
+                            animeInfoMap = neonHelper.getAnimeInfoForComments(userComments)
                         }
                     }
                     deleteDialogVisible = false

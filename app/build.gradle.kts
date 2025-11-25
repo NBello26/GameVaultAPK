@@ -18,22 +18,38 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("keystore.jks") // Asegúrate de que esté en la carpeta app/
+            storePassword = "MiPassword123"
+            keyAlias = "gamevault_key"
+            keyPassword = "MiPassword123"
+        }
+    }
+
     buildTypes {
-        release {
+        getByName("release") {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("release")
+        }
+        getByName("debug") {
+            isMinifyEnabled = false
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
     kotlinOptions {
         jvmTarget = "11"
     }
+
     buildFeatures {
         compose = true
     }
@@ -60,15 +76,17 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 
-    // Retrofit para hacer las peticiones HTTP
+    // Retrofit y Gson
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
-// Convertidor de Gson para convertir las respuestas JSON a objetos Kotlin
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-// Interceptor de logging para ver las peticiones y respuestas HTTP (opcional, pero útil para depuración)
     implementation("com.squareup.okhttp3:logging-interceptor:4.9.1")
-// Coroutines para realizar llamadas en segundo plano (opcional, pero recomendable)
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.5.1")
-    implementation("io.coil-kt:coil-compose:2.4.0")
-    implementation("androidx.compose.material:material-icons-extended")
 
+    // Coroutines
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.5.1")
+
+    // Coil
+    implementation("io.coil-kt:coil-compose:2.4.0")
+
+    // Material Icons
+    implementation("androidx.compose.material:material-icons-extended")
 }

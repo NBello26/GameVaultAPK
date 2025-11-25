@@ -65,7 +65,7 @@ fun AnimeSearchScreen(
                     errorMessage = ""
                     coroutineScope.launch {
                         try {
-                            val response = RetrofitInstance.api.searchAnimes(query)
+                            val response = RetrofitInstance.jikanApi.searchAnimes(query)
                             animeList = response.data
                         } catch (e: Exception) {
                             errorMessage = "Error al buscar animes"

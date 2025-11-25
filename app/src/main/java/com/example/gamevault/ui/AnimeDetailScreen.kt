@@ -28,6 +28,11 @@ import com.example.gamevault.network.Anime
 import com.example.gamevault.network.RetrofitInstance
 import com.example.gamevault.ui.components.TopBarSection
 import kotlinx.coroutines.launch
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Label
 
 @Composable
 fun AnimeDetailScreen(
@@ -60,7 +65,7 @@ fun AnimeDetailScreen(
     LaunchedEffect(animeId) {
         coroutineScope.launch {
             try {
-                val response = RetrofitInstance.api.getAnimeById(animeId)
+                val response = RetrofitInstance.jikanApi.getAnimeById(animeId)
                 anime = response.data
             } catch (e: Exception) {
                 errorMessage = "Error al cargar detalles"
@@ -146,10 +151,45 @@ fun AnimeDetailScreen(
 
                                         Divider(modifier = Modifier.padding(vertical = 8.dp))
 
-                                        Text("📺 Tipo: ${currentAnime.type ?: "Desconocido"}")
-                                        Text("📊 Estado: ${currentAnime.status}")
-                                        Text("🎞 Episodios: ${currentAnime.episodes ?: "N/A"}")
-                                        Text("🏷 Géneros: ${currentAnime.genres.joinToString { it.name }}")
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Category,
+                                                contentDescription = "Tipo",
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Tipo: ${currentAnime.type ?: "Desconocido"}")
+                                        }
+
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Info,
+                                                contentDescription = "Estado",
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Estado: ${currentAnime.status}")
+                                        }
+
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Movie,
+                                                contentDescription = "Episodios",
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Episodios: ${currentAnime.episodes ?: "N/A"}")
+                                        }
+
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Label,
+                                                contentDescription = "Géneros",
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Géneros: ${currentAnime.genres.joinToString { it.name }}")
+                                        }
 
                                         Spacer(Modifier.height(16.dp))
 
@@ -227,7 +267,7 @@ fun AnimeDetailScreen(
                                 TextButton(onClick = {
                                     if (commentTitle.isNotBlank() && commentContent.isNotBlank()) {
                                         coroutineScope.launch {
-                                            val success = dbHelper.saveComment(animeId, commentTitle, commentContent)
+                                            val success = dbHelper.saveComment(currentAnime.mal_id, commentTitle, commentContent)
                                             if (success) {
                                                 comments = dbHelper.loadCommentsByAnime(animeId)
                                                 showCommentDialog = false

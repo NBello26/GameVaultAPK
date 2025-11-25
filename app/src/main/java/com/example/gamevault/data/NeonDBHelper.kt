@@ -1,5 +1,6 @@
 package com.example.gamevault.data
 
+import com.example.gamevault.network.RetrofitInstance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -13,19 +14,25 @@ object LoggedUser {
     }
 }
 
+data class AnimeInfo(
+    val dbId: Int,
+    val dbTitle: String,
+    val jikanId: Int? = null,
+    val jikanTitle: String? = null
+)
+
 class NeonDBHelper(private val prefs: SharedPreferencesHelper) {
+
     suspend fun register(email: String, username: String, password: String): Boolean {
         return try {
             val response = RetrofitClient.api.register(User(email, username, password))
             if (response.isSuccessful) {
-                // Guardamos localmente también
                 prefs.saveCurrentUser(email, username)
                 true
             } else false
-        } catch (e: Exception) {
-            false
-        }
+        } catch (e: Exception) { false }
     }
+
     suspend fun login(email: String, password: String): Boolean {
         return try {
             val response = RetrofitClient.api.login(User(email, "", password))
@@ -47,7 +54,9 @@ class NeonDBHelper(private val prefs: SharedPreferencesHelper) {
     fun getCurrentUser() = LoggedUser.email ?: prefs.getCurrentUser()
     fun getCurrentUsername() = LoggedUser.username ?: prefs.getCurrentUsername()
 
-    // Comentarios online
+    // ------------------------------
+    // Comentarios
+    // ------------------------------
     suspend fun saveComment(animeId: Int, title: String, content: String): Boolean {
         val email = getCurrentUser() ?: return false
         val username = getCurrentUsername() ?: email
@@ -83,22 +92,42 @@ class NeonDBHelper(private val prefs: SharedPreferencesHelper) {
         } catch (e: Exception) { emptyList() }
     }
 
-    // NeonDBHelper
     suspend fun deleteComment(commentId: Int): Boolean {
         return try {
             val response = RetrofitClient.api.deleteComment(commentId)
             response.isSuccessful
-        } catch (e: Exception) {
-            false
-        }
+        } catch (e: Exception) { false }
     }
 
     suspend fun updateComment(commentId: Int, title: String, content: String): Boolean {
         return try {
             val response = RetrofitClient.api.updateComment(commentId, CommentUpdate(title, content))
             response.isSuccessful
-        } catch (e: Exception) {
-            false
+        } catch (e: Exception) { false }
+    }
+
+    // ------------------------------
+    // Función para mapear comentarios con info de Jikan
+    // ------------------------------
+    suspend fun getAnimeInfoForComments(comments: List<Comment>): Map<Int, AnimeInfo> {
+        val map = mutableMapOf<Int, AnimeInfo>()
+        comments.forEach { comment ->
+            var jikanTitle: String? = null
+            var jikanId: Int? = null
+            try {
+                val response = RetrofitInstance.jikanApi.getAnimeById(comment.animeId)
+                response.data?.let { anime ->
+                    jikanId = anime.mal_id
+                    jikanTitle = anime.title
+                }
+            } catch (_: Exception) {}
+            map[comment.id ?: 0] = AnimeInfo(
+                dbId = comment.animeId,
+                dbTitle = comment.title,
+                jikanId = jikanId,
+                jikanTitle = jikanTitle
+            )
         }
+        return map
     }
 }
